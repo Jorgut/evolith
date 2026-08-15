@@ -35,12 +35,45 @@ The original `continuous-learning` skill runs at session end. v2 moves toward a 
 - [scripts/instinct-cli.py](scripts/instinct-cli.py): CLI for instinct workflows
 - [agents/observer.md](agents/observer.md): observer-agent guidance
 
+## Install
+
+```bash
+npx skills add Jorgut/continuous-learning-v2-skill
+```
+
+Manual install:
+
+```bash
+git clone https://github.com/Jorgut/continuous-learning-v2-skill.git
+```
+
+After installing, configure your agent hooks to call [hooks/observe.sh](hooks/observe.sh). Keep [config.json](config.json) under version control so behavior is auditable.
+
+## Example Workflow
+
+```bash
+python3 scripts/instinct-cli.py --help
+```
+
+Typical flow:
+
+1. Observe sessions through hooks.
+2. Extract candidate instincts.
+3. Review confidence and evidence.
+4. Promote repeated instincts into skills, commands, or agents.
+
 ## Use It For
 
 - Capturing repeated user preferences.
 - Preserving debugging and workflow lessons.
 - Building personal agent memory without mixing everything into one large skill.
 - Evolving repeated instincts into shareable skills or commands.
+
+## Safety Notes
+
+- Do not learn secrets, credentials, private customer data, or accidental clipboard content.
+- Do not auto-promote a single anecdote into a global rule.
+- Keep low-confidence instincts as review candidates until repeated evidence exists.
 
 ## License
 
