@@ -35,6 +35,39 @@ Example target:
 ~/.Codex/skills/continuous-learning/evaluate-session.sh
 ```
 
+## Install
+
+```bash
+npx skills add Jorgut/continuous-learning-skill
+```
+
+Manual install:
+
+```bash
+git clone https://github.com/Jorgut/continuous-learning-skill.git
+```
+
+After installing, wire [evaluate-session.sh](evaluate-session.sh) into your agent's Stop hook or run it manually at the end of a session.
+
+## Example Use
+
+```text
+Use continuous-learning to review this finished session and extract only reusable lessons.
+```
+
+Expected output should include:
+
+- what pattern was learned
+- where the evidence came from
+- whether it is general or project-specific
+- where the learned material was saved
+
+## Safety Notes
+
+- Do not store secrets, tokens, private customer data, or unrelated chat content.
+- Prefer small reusable lessons over long session summaries.
+- If a lesson is project-specific, label it that way instead of turning it into a global rule.
+
 ## Relationship To v2
 
 This is the simpler first-generation version. For hook-based observation, confidence scoring, instinct export/import, and evolution into skills or commands, see `continuous-learning-v2`.
