@@ -31,10 +31,7 @@ INHERITED_DIR = INSTINCTS_DIR / "inherited"
 EVOLVED_DIR = HOMUNCULUS_DIR / "evolved"
 OBSERVATIONS_FILE = HOMUNCULUS_DIR / "observations.jsonl"
 
-# Ensure directories exist
-for d in [PERSONAL_DIR, INHERITED_DIR, EVOLVED_DIR / "skills", EVOLVED_DIR / "commands", EVOLVED_DIR / "agents"]:
-    d.mkdir(parents=True, exist_ok=True)
-
+# Legacy parser retained for regression tests; no import-time filesystem writes.
 
 # ─────────────────────────────────────────────
 # Instinct Parser
@@ -486,4 +483,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main() or 0)
+    sys.exit('Legacy CLI disabled pending strict import validation; see docs/HARDENING.md.')
