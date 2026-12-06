@@ -1,0 +1,2 @@
+# Evolith versioning
+Use SemVer. 0.1.0-alpha.1 maps to the existing Continuous Learning V2.1c integrated baseline. Historical upstream version labels remain unchanged. 0.1.0-alpha.2 targets real Claude Code and Codex host validation; 0.1.0 requires that gate. 0.2.0 targets evidence-based learning after acceptance. No stable release, package publication or tag is created by this migration. Preserve both original Git histories, MIT notices and the original V2 repository. See FINAL-ACCEPTANCE.md for outstanding gates.
