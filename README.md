@@ -12,3 +12,5 @@ Capture stores allowlisted metadata only; no raw tool data. It does not extract 
 See [migration and audit](docs/MIGRATION-V2.1.md) and [proposed integrations](docs/INTEGRATIONS.md). MIT, subject to upstream provenance review before release.
 
 See [hardening and provenance](docs/HARDENING.md). Legacy CLI execution is disabled; project identifiers must be explicitly supplied.
+
+New experimental local JSON CLI: see [CLI and runtime validation](docs/CLI-RUNTIME.md). No automatic execution or installation.
