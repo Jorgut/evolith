@@ -1,5 +1,5 @@
 import json, pathlib, subprocess, sys, tempfile, unittest
-CLI=pathlib.Path(__file__).resolve().parents[1]/"instincts.py"
+CLI_PATH=pathlib.Path(__file__).resolve().parents[1]/"instincts.py"
 class CLI(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
@@ -8,7 +8,7 @@ class CLI(unittest.TestCase):
         self.state=self.root/"state"
         self.src=self.root/"input.json"
     def runcli(self,*args,project="a",ok=True):
-        p=subprocess.run([sys.executable,str(CLI),"--state-dir",str(self.state),"--project",project,*args],capture_output=True,text=True)
+        p=subprocess.run([sys.executable,str(CLI_PATH),"--state-dir",str(self.state),"--project",project,*args],capture_output=True,text=True)
         self.assertEqual(p.returncode,0 if ok else 2,p.stderr)
         return json.loads(p.stdout) if ok else None
     def item(self,n=1):
