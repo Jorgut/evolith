@@ -64,4 +64,34 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.runcli("evolve"),[])
         for n in range(3): self.runcli("review",f"i{n}","approved","--confirm")
         self.assertEqual(self.runcli("evolve")[0]["status"],"proposal_only")
+    def test_concurrent_imports(self):
+        processes=[]
+        for n in range(12):
+            src=self.root/f"input-{n}.json"
+            src.write_text(json.dumps([self.item(n)]))
+            processes.append(subprocess.Popen([sys.executable,str(CLI_PATH),"--state-dir",str(self.state),"--project","a","import",str(src),"--apply"],stdout=subprocess.PIPE,stderr=subprocess.PIPE))
+        for p in processes:
+            out,err=p.communicate(timeout=20)
+            self.assertEqual(p.returncode,0,err)
+        self.assertEqual({i["id"] for i in self.runcli("status")},{f"i{n}" for n in range(12)})
+    def test_corrupt_store_preserved(self):
+        self.runcli("status")
+        target=self.state/"a"/"instincts.json"
+        for payload in [b"broken",b"[] trailing",b'[{"review":"approved"}]']:
+            target.write_bytes(payload)
+            target.chmod(0o600)
+            self.write([self.item()])
+            self.runcli("import",str(self.src),"--apply",ok=False)
+            self.assertEqual(target.read_bytes(),payload)
+    def test_privacy_boundaries(self):
+        self.write([dict(self.item(),secret="PRIVATE_SENTINEL")])
+        p=subprocess.run([sys.executable,str(CLI_PATH),"--state-dir",str(self.state),"--project","a","import",str(self.src),"--apply"],capture_output=True,text=True)
+        self.assertEqual(p.returncode,2)
+        self.assertNotIn("PRIVATE_SENTINEL",p.stdout+p.stderr)
+        self.assertFalse(self.state.exists())
+        self.write([self.item()])
+        self.runcli("import",str(self.src),"--apply")
+        self.assertEqual((self.state/"a"/"instincts.json").stat().st_mode & 0o777,0o600)
+        self.assertEqual(self.runcli("export",project="b"),[])
 if __name__=="__main__": unittest.main()
+
