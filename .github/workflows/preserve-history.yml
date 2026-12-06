@@ -8,7 +8,7 @@ permissions:
 jobs:
   history:
     runs-on: ubuntu-latest
-    if: github.repository == 'Jorgut/continuous-learning-skill' && github.ref == 'refs/heads/develop/v2.1-consolidation'
+    if: github.repository == 'Jorgut/evolith' && github.ref == 'refs/heads/develop/v2.1-consolidation'
     steps:
       - uses: actions/checkout@v4
         with:

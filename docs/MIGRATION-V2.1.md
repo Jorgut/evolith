@@ -1,6 +1,6 @@
 # V2.1 consolidation (development baseline)
 
-V1 source: https://github.com/Jorgut/continuous-learning-skill/tree/f52157502a8e0b38e851e1b72cdced66a2fdcc47
+V1 source: https://github.com/Jorgut/evolith/tree/f52157502a8e0b38e851e1b72cdced66a2fdcc47
 V2 source: https://github.com/Jorgut/continuous-learning-v2-skill/tree/48f585c76dd33bf7cae2c65d6f2778ce8e41eea3
 
 Both repositories declare MIT with identical license text. Preserve upstream notices; original upstream attribution has not yet been independently established. Do not release until provenance is reviewed.

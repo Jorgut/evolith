@@ -2,6 +2,8 @@
 
 # Evolith
 
+Canonical repository: [Jorgut/evolith](https://github.com/Jorgut/evolith). Formerly `Jorgut/continuous-learning-skill`.
+
 **Observe. Learn. Verify. Evolve.**
 
 Version: `0.1.0-alpha.1` | Experimental continuous-learning infrastructure for AI agents.

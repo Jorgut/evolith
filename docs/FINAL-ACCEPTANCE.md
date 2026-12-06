@@ -14,5 +14,5 @@ Date: 2026-12-06. Decision: HOLD V2.2 and production release pending live host v
 - No main merge, archive, or deletion authorized by this stage. V2.2 remains blocked.
 
 Evidence:
-https://github.com/Jorgut/continuous-learning-skill/actions/runs/47647947075
-https://github.com/Jorgut/continuous-learning-skill/actions/runs/47647947113
+https://github.com/Jorgut/evolith/actions/runs/47647947075
+https://github.com/Jorgut/evolith/actions/runs/47647947113
