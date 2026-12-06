@@ -1,18 +1,27 @@
 {
   "version": "2.0",
   "observation": {
-    "enabled": true,
+    "enabled": false,
     "store_path": "~/.claude/homunculus/observations.jsonl",
     "max_file_size_mb": 10,
     "archive_after_days": 7,
-    "capture_tools": ["Edit", "Write", "Bash", "Read", "Grep", "Glob"],
-    "ignore_tools": ["TodoWrite"]
+    "capture_tools": [
+      "Edit",
+      "Write",
+      "Bash",
+      "Read",
+      "Grep",
+      "Glob"
+    ],
+    "ignore_tools": [
+      "TodoWrite"
+    ]
   },
   "instincts": {
     "personal_path": "~/.claude/homunculus/instincts/personal/",
     "inherited_path": "~/.claude/homunculus/instincts/inherited/",
     "min_confidence": 0.3,
-    "auto_approve_threshold": 0.7,
+    "auto_approve_threshold": 1.1,
     "confidence_decay_rate": 0.02,
     "max_instincts": 100
   },
@@ -35,7 +44,6 @@
     "auto_evolve": false
   },
   "integration": {
-    "skill_creator_api": "https://skill-creator.app/api",
     "backward_compatible_v1": true
   }
 }
