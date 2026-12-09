@@ -1,0 +1,30 @@
+name: Host CLI smoke (no credentials)
+on:
+  push:
+    branches: ['develop/v2.1-consolidation']
+    paths: ['.github/workflows/host-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: '@anthropic-ai/claude-code'
+            binary: claude
+          - package: '@openai/codex'
+            binary: codex
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install official CLI and inspect version
+        env:
+          PACKAGE: ${{ matrix.package }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          npm install -g "$PACKAGE"
+          "$BINARY" --version
+          "$BINARY" --help

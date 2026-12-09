@@ -11,13 +11,17 @@ import stat
 TOOLS = frozenset(("Edit", "Write", "Bash", "Read", "Grep", "Glob"))
 EVENTS = {"PreToolUse": "tool_start", "PostToolUse": "tool_complete"}
 
-def normalize(data):
+CODEX_TOOLS = {"Bash": "Bash", "shell": "Bash", "shell_command": "Bash", "exec_command": "Bash", "apply_patch": "Edit"}
+
+def normalize(data, host="claude"):
     if not isinstance(data, dict):
         return None
     event = data.get("hook_event_name", data.get("hook_type"))
     tool = data.get("tool_name")
     if not isinstance(event, str) or not isinstance(tool, str):
         return None
+    if host == "codex":
+        tool = CODEX_TOOLS.get(tool)
     if event not in EVENTS or tool not in TOOLS:
         return None
     return {"schema_version": 1, "event": EVENTS[event], "tool": tool,
@@ -27,6 +31,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--state-dir", type=Path, required=True)
     p.add_argument("--enable", action="store_true")
+    p.add_argument("--host", choices=("claude", "codex"), default="claude")
     p.add_argument("--project", required=True)
     args = p.parse_args()
     if not args.enable:
@@ -37,7 +42,7 @@ def main():
         raw = sys.stdin.buffer.read(1048577)
         if len(raw) > 1048576:
             return 0
-        event = normalize(json.loads(raw))
+        event = normalize(json.loads(raw), args.host)
         if event is None:
             return 0
     except (ValueError, UnicodeError):
