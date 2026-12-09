@@ -1,6 +1,7 @@
 """Opt-in metadata-only capture; never persist raw tool payloads."""
 import argparse
 import datetime
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,61 @@ def normalize(data, host="claude"):
         return None
     return {"schema_version": 1, "event": EVENTS[event], "tool": tool,
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+
+# One active file and one rolling archive, each bounded to 512 KiB.
+MAX_LOG_BYTES = 512 * 1024
+
+def checked_file(fd):
+    s = os.fstat(fd)
+    if s.st_uid != os.getuid() or s.st_mode & 0o077 or not stat.S_ISREG(s.st_mode) or s.st_nlink != 1:
+        raise OSError("unsafe metadata file")
+    return s
+
+def append_metadata(project, event):
+    flags = os.O_NOFOLLOW | os.O_NONBLOCK
+    lock = os.open(".metadata.lock", os.O_RDWR | os.O_CREAT | flags, 0o600, dir_fd=project)
+    try:
+        checked_file(lock)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        row = (json.dumps(event) + "\n").encode("utf-8")
+        if len(row) > MAX_LOG_BYTES:
+            raise OSError("oversized metadata row")
+        active = "metadata.jsonl"
+        archive = "metadata.previous.jsonl"
+        # Never overwrite an unsafe archive or silently truncate oversized legacy data.
+        try:
+            previous = os.open(archive, os.O_RDONLY | flags, dir_fd=project)
+        except FileNotFoundError:
+            pass
+        else:
+            try:
+                if checked_file(previous).st_size > MAX_LOG_BYTES:
+                    raise OSError("oversized legacy archive")
+            finally:
+                os.close(previous)
+        fd = os.open(active, os.O_WRONLY | os.O_CREAT | os.O_APPEND | flags, 0o600, dir_fd=project)
+        try:
+            size = checked_file(fd).st_size
+            if size > MAX_LOG_BYTES:
+                raise OSError("oversized legacy metadata")
+            if size + len(row) > MAX_LOG_BYTES:
+                os.close(fd)
+                fd = None
+                os.replace(active, archive, src_dir_fd=project, dst_dir_fd=project)
+                fd = os.open(active, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND | flags, 0o600, dir_fd=project)
+                checked_file(fd)
+            # Serialize complete records across cooperating processes.
+            view = memoryview(row)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0:
+                    raise OSError("short metadata write")
+                view = view[written:]
+        finally:
+            if fd is not None:
+                os.close(fd)
+    finally:
+        os.close(lock)
 
 def main():
     p = argparse.ArgumentParser()
@@ -65,15 +121,7 @@ def main():
         try:
             if not private(project):
                 return 2
-            fd = os.open("metadata.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND |
-                         os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=project)
-            try:
-                s = os.fstat(fd)
-                if not private(fd) or not stat.S_ISREG(s.st_mode) or s.st_nlink != 1:
-                    return 2
-                os.write(fd, (json.dumps(event) + "\n").encode("utf-8"))
-            finally:
-                os.close(fd)
+            append_metadata(project, event)
         finally:
             os.close(project)
     finally:
