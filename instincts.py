@@ -2,6 +2,7 @@
 """Local, explicitly reviewed instinct store. POSIX only; trusted private parent."""
 import argparse
 import contextlib
+import datetime
 import fcntl
 import json
 import math
@@ -12,6 +13,7 @@ import stat
 import sys
 import tempfile
 import unicodedata
+from privacy_filter import reject_sensitive
 
 MAX = 1024 * 1024
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -31,7 +33,7 @@ def decode(raw):
     if len(raw) > MAX:
         raise ValueError("input too large")
     return json.loads(raw, object_pairs_hook=unique)
-def validate(item):
+def validate(item, screen=False):
     if not isinstance(item, dict) or set(item) != FIELDS:
         raise ValueError("unexpected record fields")
     identifier(item["id"])
@@ -40,6 +42,9 @@ def validate(item):
         s = item[k]
         if not isinstance(s, str) or not s.strip() or len(s) > 2000 or any(unicodedata.category(c).startswith("C") for c in s):
             raise ValueError("invalid text")
+    if screen:
+        for k in ("id", "domain", "trigger", "action"):
+            reject_sensitive(item[k])
     c = item["confidence"]
     if type(c) not in (int, float) or not 0 <= c <= 1:
         raise ValueError("invalid confidence")
@@ -84,11 +89,28 @@ def load(pd):
     data = read_fd(fd)
     if not isinstance(data, list) or len(data)>500: raise ValueError("invalid store")
     for i in data:
-        if not isinstance(i,dict) or set(i)!=FIELDS|{"review"} or i["review"] not in ("pending","approved","rejected"):
+        if not isinstance(i,dict) or set(i) not in (FIELDS|{"review"}, FIELDS|{"review","review_history"}) or i["review"] not in ("pending","approved","rejected"):
             raise ValueError("invalid stored record")
         validate({k:i[k] for k in FIELDS})
+        if "review_history" in i:
+            validate_history(i["review_history"], i["review"])
     if len({i["id"] for i in data})!=len(data) or len({signature(i) for i in data})!=len(data): raise ValueError("duplicate store records")
     return data
+def validate_history(history, current):
+    if not isinstance(history, list) or not 1 <= len(history) <= 100:
+        raise ValueError("invalid review history")
+    for entry in history:
+        if not isinstance(entry, dict) or set(entry) != {"decision","previous","timestamp","local_uid"}:
+            raise ValueError("invalid review entry")
+        if entry["decision"] not in ("approved","rejected") or entry["previous"] not in ("pending","approved","rejected"):
+            raise ValueError("invalid decision")
+        if type(entry["local_uid"]) is not int or entry["local_uid"] < 0 or not isinstance(entry["timestamp"],str):
+            raise ValueError("invalid audit metadata")
+        if datetime.datetime.fromisoformat(entry["timestamp"]).tzinfo is None:
+            raise ValueError("invalid timestamp")
+    if history[-1]["decision"] != current or any(a["decision"] != b["previous"] for a,b in zip(history,history[1:])):
+        raise ValueError("inconsistent review history")
+
 def save(pd, data):
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
     if len(raw)>MAX or len(data)>500: raise ValueError("store limit")
@@ -115,7 +137,7 @@ def incoming(path):
         raise
     data=read_fd(fd)
     if not isinstance(data,list) or len(data)>500: raise ValueError("expected bounded array")
-    return [validate(i) for i in data]
+    return [validate(i, screen=True) for i in data]
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--state-dir",required=True,type=Path)
@@ -149,15 +171,22 @@ def main():
                 identifier(a.id)
                 match=next((i for i in data if i["id"]==a.id),None)
                 if match is None: raise ValueError("unknown id")
+                if a.decision == "approved":
+                    validate({k:match[k] for k in FIELDS}, screen=True)
+                history=match.setdefault("review_history",[])
+                if len(history)>=100: raise ValueError("review history limit")
+                history.append({"previous":match["review"],"decision":a.decision,"timestamp":datetime.datetime.now(datetime.timezone.utc).isoformat(),"local_uid":os.getuid()})
                 match["review"]=a.decision
                 save(pd,data)
                 output={"id":a.id,"review":a.decision}
             elif a.cmd=="export":
-                output=[{k:i[k] for k in sorted(FIELDS)} for i in data if not a.approved_only or i["review"]=="approved"]
+                selected=[i for i in data if not a.approved_only or i["review"]=="approved"]
+                output=[validate({k:i[k] for k in FIELDS}, screen=True) for i in selected]
             elif a.cmd=="evolve":
                 groups={}
                 for i in data:
                     if i["review"]=="approved" and i["confidence"]>=0.8:
+                        validate({k:i[k] for k in FIELDS}, screen=True)
                         groups.setdefault(i["domain"],[]).append(i["id"])
                 output=[{"domain":k,"ids":sorted(v),"status":"proposal_only"} for k,v in sorted(groups.items()) if len(v)>=3]
             else: output=data
