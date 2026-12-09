@@ -45,7 +45,7 @@ def main():
         event = normalize(json.loads(raw), args.host)
         if event is None:
             return 0
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         return 0
     # Directory descriptors prevent final-component symlink substitution.
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -81,4 +81,8 @@ def main():
     return 0
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except OSError:
+        print("Capture rejected: unsafe or unavailable state", file=sys.stderr)
+        sys.exit(2)
