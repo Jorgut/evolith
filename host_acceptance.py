@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 from host_config import PINNED, probe
-from evidence import validate, unique
+from evidence import validate, unique, verify_chain
 MAX=1048576
 ROOT=pathlib.Path(__file__).resolve().parent
 
@@ -43,8 +43,12 @@ def inspect(root, host):
     b=read_records(root,"host-b",host)
     def paired(rows):
         return any(x["event"]=="tool_start" and any(y["event"]=="tool_complete" and y["tool"]==x["tool"] for y in rows[i+1:]) for i,x in enumerate(rows))
+    chained=bool(a and b) and all(x["schema_version"]==3 for x in a+b)
+    if chained:
+        verify_chain(a,"host-a",host,require_genesis=True)
+        verify_chain(b,"host-b",host,require_genesis=True)
     disabled=not os.path.lexists(root/"host-disabled")
-    return {"host":host,"version_probe":probe(host),"project_a_events":len(a),"project_b_events":len(b),"paired_events":paired(a) and paired(b),"disabled_path_absent":disabled,"metadata_shape_valid":True,"all_records_checksummed":all(x["schema_version"]==2 for x in a+b) and bool(a and b),"provenance":"operator_review_required","live_hooks_verified":False}
+    return {"host":host,"version_probe":probe(host),"project_a_events":len(a),"project_b_events":len(b),"paired_events":paired(a) and paired(b),"disabled_path_absent":disabled,"metadata_shape_valid":True,"all_records_checksummed":all(x["schema_version"] in (2,3) for x in a+b) and bool(a and b),"chain_valid_from_genesis":chained,"provenance":"operator_review_required","live_hooks_verified":False}
 
 def exercise_store():
     with tempfile.TemporaryDirectory() as d:
@@ -69,7 +73,7 @@ def main():
         result=inspect(a.state_dir,a.host)
         result["synthetic_store_flow_passed"]=exercise_store()
         print(json.dumps(result,indent=2))
-        return 0 if result["all_records_checksummed"] and result["paired_events"] and result["disabled_path_absent"] and result["version_probe"]["matches_tested_version"] else 2
+        return 0 if result["chain_valid_from_genesis"] and result["all_records_checksummed"] and result["paired_events"] and result["disabled_path_absent"] and result["version_probe"]["matches_tested_version"] else 2
     except (ValueError, OSError, TypeError, KeyError, RecursionError, subprocess.SubprocessError):
         print("Evidence rejected or missing",file=sys.stderr)
         return 2

@@ -9,6 +9,8 @@ HOSTS = frozenset(("claude", "codex"))
 TOOLS = frozenset(("Edit", "Write", "Bash", "Read", "Grep", "Glob"))
 BASE = {"schema_version", "event", "tool", "timestamp"}
 V2 = BASE | {"host", "project", "sha256"}
+V3 = V2 | {"sequence", "previous_sha256"}
+GENESIS = "0"*64
 
 def digest(row):
     body = {k:v for k,v in row.items() if k != "sha256"}
@@ -18,7 +20,7 @@ def validate(row, project=None, host=None):
     if not isinstance(row,dict) or type(row.get("schema_version")) is not int:
         raise ValueError("invalid evidence")
     version=row["schema_version"]
-    if version not in (1,2) or set(row)!=(BASE if version==1 else V2):
+    if version not in (1,2,3) or set(row)!={1:BASE,2:V2,3:V3}[version]:
         raise ValueError("invalid evidence shape")
     if not isinstance(row["tool"],str) or row["tool"] not in TOOLS or row["event"] not in ("tool_start","tool_complete"):
         raise ValueError("invalid event")
@@ -34,6 +36,13 @@ def validate(row, project=None, host=None):
         raise ValueError("scope mismatch")
     if not isinstance(row["sha256"],str) or not re.fullmatch(r"[0-9a-f]{64}",row["sha256"]) or not hmac.compare_digest(row["sha256"],digest(row)):
         raise ValueError("checksum mismatch")
+    if version == 3:
+        if type(row["sequence"]) is not int or not 1 <= row["sequence"] <= 2**63-1:
+            raise ValueError("invalid sequence")
+        if not isinstance(row["previous_sha256"],str) or not re.fullmatch(r"[0-9a-f]{64}",row["previous_sha256"]):
+            raise ValueError("invalid previous checksum")
+        if (row["sequence"] == 1) != (row["previous_sha256"] == GENESIS):
+            raise ValueError("invalid genesis")
     return "checksum_valid_origin_unverified"
 
 def envelope(row, host, project):
@@ -48,3 +57,24 @@ def unique(pairs):
         if k in result: raise ValueError("duplicate evidence field")
         result[k]=v
     return result
+
+def chain_record(row, previous=None):
+    validate(row)
+    if row["schema_version"]!=2: raise ValueError("expected v2 candidate")
+    result=dict(row,schema_version=3,sequence=previous["sequence"]+1 if previous else 1,
+                previous_sha256=previous["sha256"] if previous else GENESIS)
+    result["sha256"]=digest(result)
+    validate(result)
+    return result
+
+def verify_chain(rows, project=None, host=None, require_genesis=False):
+    previous=None
+    for row in rows:
+        validate(row,project,host)
+        if row["schema_version"]!=3: raise ValueError("legacy chain record")
+        if previous is None:
+            if require_genesis and row["sequence"]!=1: raise ValueError("missing genesis")
+        elif row["sequence"]!=previous["sequence"]+1 or row["previous_sha256"]!=previous["sha256"]:
+            raise ValueError("broken chain")
+        previous=row
+    return previous

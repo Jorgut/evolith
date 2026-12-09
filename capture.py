@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import re
 import stat
-from evidence import envelope, unique
+from evidence import envelope, unique, chain_record, verify_chain
 
 TOOLS = frozenset(("Edit", "Write", "Bash", "Read", "Grep", "Glob"))
 EVENTS = {"PreToolUse": "tool_start", "PostToolUse": "tool_complete"}
@@ -38,12 +38,30 @@ def checked_file(fd):
         raise OSError("unsafe metadata file")
     return s
 
+def read_log(project, name):
+    try:
+        fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=project)
+    except FileNotFoundError:
+        return []
+    with os.fdopen(fd,"rb") as f:
+        checked_file(f.fileno())
+        raw=f.read(MAX_LOG_BYTES+1)
+    if len(raw)>MAX_LOG_BYTES or (raw and not raw.endswith(b"\n")):
+        raise ValueError("invalid bounded log")
+    return [json.loads(line,object_pairs_hook=unique) for line in raw.splitlines()]
+
 def append_metadata(project, event):
     flags = os.O_NOFOLLOW | os.O_NONBLOCK
     lock = os.open(".metadata.lock", os.O_RDWR | os.O_CREAT | flags, 0o600, dir_fd=project)
     try:
         checked_file(lock)
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if event.get("schema_version")==2:
+            archived=read_log(project,"metadata.previous.jsonl")
+            current=read_log(project,"metadata.jsonl")
+            retained=archived+current
+            previous=verify_chain(retained,event["project"]) if retained else None
+            event=chain_record(event,previous)
         row = (json.dumps(event) + "\n").encode("utf-8")
         if len(row) > MAX_LOG_BYTES:
             raise OSError("oversized metadata row")
@@ -132,6 +150,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except OSError:
+    except (OSError, ValueError, TypeError, RecursionError):
         print("Capture rejected: unsafe or unavailable state", file=sys.stderr)
         sys.exit(2)
