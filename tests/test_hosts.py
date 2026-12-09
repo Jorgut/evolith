@@ -14,7 +14,7 @@ class HostFixtures(unittest.TestCase):
             rows=[json.loads(x) for x in (root/"a"/"metadata.jsonl").read_text().splitlines()]
             self.assertEqual([x["event"] for x in rows],["tool_start","tool_complete"])
             for row in rows:
-                self.assertEqual(set(row),{"schema_version","event","tool","timestamp"})
+                self.assertEqual(set(row),{"schema_version","event","tool","timestamp","host","project","sha256"})
                 self.assertEqual(row["tool"],"Bash")
     def test_unknown_and_disabled(self):
         with tempfile.TemporaryDirectory() as d:

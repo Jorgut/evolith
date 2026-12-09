@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import re
 import stat
+from evidence import envelope, unique
 
 TOOLS = frozenset(("Edit", "Write", "Bash", "Read", "Grep", "Glob"))
 EVENTS = {"PreToolUse": "tool_start", "PostToolUse": "tool_complete"}
@@ -98,7 +99,7 @@ def main():
         raw = sys.stdin.buffer.read(1048577)
         if len(raw) > 1048576:
             return 0
-        event = normalize(json.loads(raw), args.host)
+        event = normalize(json.loads(raw, object_pairs_hook=unique), args.host)
         if event is None:
             return 0
     except (ValueError, UnicodeError, RecursionError):
@@ -121,7 +122,7 @@ def main():
         try:
             if not private(project):
                 return 2
-            append_metadata(project, event)
+            append_metadata(project, envelope(event, args.host, args.project))
         finally:
             os.close(project)
     finally:
